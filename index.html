@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>網頁上線 SOP：從做好的網頁到 event.bymyway.com/curated 自動上架</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F7F3EA; color: #241D12; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 20px; line-height: 1.8; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 48px 24px 80px; }
+  header { border-bottom: 3px solid #C9A227; padding-bottom: 24px; margin-bottom: 32px; }
+  h1 { font-size: 34px; line-height: 1.4; margin: 0 0 12px; }
+  .sub { font-size: 21px; color: #6B5D43; margin: 0; }
+  .meta { font-size: 18px; color: #8A7B5C; margin-top: 16px; }
+  h2 { font-size: 26px; margin: 44px 0 12px; padding-left: 12px; border-left: 6px solid #C9A227; }
+  h3 { font-size: 22px; margin: 28px 0 8px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0; padding-left: 28px; }
+  li { margin: 6px 0; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 18px; background: #EFE7D3; padding: 2px 6px; border-radius: 4px; }
+  pre { position: relative; background: #241D12; color: #F7F3EA; padding: 18px 20px; border-radius: 8px; overflow-x: auto; font-size: 17px; line-height: 1.6; }
+  pre code { background: none; padding: 0; color: inherit; font-size: 17px; }
+  .copy-btn { position: absolute; top: 8px; right: 8px; background: #C9A227; color: #241D12; border: none; border-radius: 4px; padding: 4px 12px; font-size: 15px; cursor: pointer; }
+  .note { background: #FFF8EC; border: 1px solid #C9A227; border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+  .warn { background: #FDECEA; border: 1px solid #C0392B; border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 19px; }
+  th, td { border: 1px solid #D8CDB2; padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #EFE7D3; }
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid #D8CDB2; font-size: 18px; color: #8A7B5C; text-align: center; }
+  footer a { color: #8A7B5C; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>網頁上線 SOP：從做好的網頁到 event.bymyway.com/curated 自動上架</h1>
+  <p class="sub">給另一個 Muse 看的上線流程：第一次上線走策展中心，改版走 GitHub。</p>
+  <p class="meta">教練 2026-12-10 交辦｜這份只講「上線流程」，做頁的規格（判定、頁尾、特效、字級、斷行）照教練 2026-12-10 那份交辦做，不在這裡重寫。</p>
+</header>
+
+<h2>名詞先講清楚</h2>
+<ul>
+  <li><strong>slug</strong>：網址代號，小寫英文、數字、連字號，最多 60 字。例：li-minghuang-muse</li>
+  <li><strong>上傳</strong>：第一次上線，走策展中心 API。</li>
+  <li><strong>推檔</strong>：已經上線的頁要改版，走 GitHub 倉庫推檔。</li>
+  <li><strong>正式站</strong>：https://event.bymyway.com/curated/&lt;slug&gt;/</li>
+  <li><strong>「推」＝推該頁正式站</strong>；草稿一律只到 GitHub，不要直接推正式站。</li>
+</ul>
+
+<h2>前置條件</h2>
+<ol>
+  <li>這台 Muse 要先接好策展中心連線。連線紀錄：provider 是 bymyway-curation、auth 是 api_key、key 放在 query_param、host 是 event.bymyway.com。</li>
+  <li>helper 在 <code>~/workspace/custom-connectors/custom.bymyway-curation/bin/bymyway_upload.py</code>。如果這台沒有這支 helper，先照連接器文件接好再跑，不要自己亂寫上傳程式。</li>
+  <li>金鑰絕對不要寫進指令、檔案、環境變數、log 或對話裡，也不要叫教練在對話裡貼金鑰。金鑰走保管庫，helper 會自己帶。</li>
+</ol>
+
+<h2>做頁時就要做到的事（否則上傳會卡住）</h2>
+<ol>
+  <li>打包 ZIP 時，index.html 放在 ZIP 根目錄，不要外面再包一層資料夾。</li>
+  <li>圖片一律 base64 內嵌進 index.html，不要用外部圖片檔。GitHub 連接器推不了二進位檔（圖片、音檔都不行）。</li>
+  <li>index.html 不要超過 6.5MB，連接器讀不了；超過約 10MB 推檔會回 413，雲端推不動，大檔交 Mac 本機 git 推，不要重試。</li>
+</ol>
+
+<h2>步驟一：檢查連線</h2>
+<pre><code>python3 ~/workspace/custom-connectors/custom.bymyway-curation/bin/bymyway_upload.py check</code></pre>
+<ul>
+  <li>回 200 且 has_package_field 是 true，才算通。</li>
+  <li>403 error 1010 是 Cloudflare 擋，helper 已經帶瀏覽器 UA；再遇到先檢查原因，不亂試。</li>
+  <li>401 或 403 先確認 helper 有把 key 帶上、host 有註冊；真的不行才走 reconnect（credentials.request_api_access，reconnect 設 true）。</li>
+</ul>
+
+<h2>步驟二：探測（可選，但第一次建議跑）</h2>
+<pre><code>python3 ~/workspace/custom-connectors/custom.bymyway-curation/bin/bymyway_upload.py probe --slug &lt;slug&gt; --kind creation --also-works 0</code></pre>
+<ul>
+  <li>回 400 說缺檔案＝通過。意思是 POST 授權通了，又沒有真的建頁。</li>
+  <li>401 或 403＝key 沒送到，回去看步驟一。</li>
+</ul>
+
+<h2>步驟三：上傳（第一次上線才跑這步）</h2>
+<ol>
+  <li>先把整頁打成 ZIP，根目錄是 index.html。</li>
+  <li>執行：
+<pre><code>python3 ~/workspace/custom-connectors/custom.bymyway-curation/bin/bymyway_upload.py upload &lt;zip 路徑&gt; --slug &lt;slug&gt; --kind creation --also-works 0</code></pre>
+  </li>
+  <li>kind creation 是教練自己的作品，會進作品列表；kind shop 是商店或合作站，會進商店目錄。</li>
+  <li>also-works 1 只跟 kind shop 一起用，不要亂加。</li>
+</ol>
+<div class="warn">
+  <strong>注意三件事：</strong>
+  <ul>
+    <li>上傳成功會在 https://event.bymyway.com/curated/&lt;slug&gt;/ 公開，並發通知到群組，所以只有真的要上線才跑，不要拿來測試。</li>
+    <li>核准卡約 10 分鐘沒按會逾時失敗。教練在線上、能馬上按的時候再跑，不要先送再等他。</li>
+    <li>上傳失敗或逾時，先開線上網址看一眼再重試，第一次可能其實已經成功了，不要盲目重傳。</li>
+  </ul>
+</div>
+
+<h2>步驟四：驗線上（上傳完一定要做）</h2>
+<ol>
+  <li>curl 線上網址，必須回 200。</li>
+  <li>親自開瀏覽器看一遍，圖片都要顯示，才算成功。</li>
+  <li>注意：上傳管線會把靜態 &lt;img&gt; 指到的 JPG 轉成 webp，並改寫 HTML 裡的引用；JS 字串裡的路徑不改。線上檔名以實際 curl 結果為準，不要只看本地目錄。</li>
+  <li>線上檔案會比本地大約 229 bytes 左右，是 Cloudflare 把信箱改寫成保護連結，正常現象。</li>
+</ol>
+
+<h2>步驟五：改版（已經上線的頁，不要再走上傳）</h2>
+<ol>
+  <li>同一個 slug 再上傳會被伺服器拒絕（400）。新頁換 slug，舊頁改版一律走 GitHub。</li>
+  <li>改版走 GitHub：倉庫 Coach1973/&lt;slug&gt;，main 分支。</li>
+  <li>推前先核對 head，確認現在線上是哪個版本：
+<pre><code>github call-read-tool --name list_commits --arguments-json '{"owner":"Coach1973","repo":"&lt;slug&gt;","page":1,"perPage":5}'</code></pre>
+    注意參數是 --name，不是 --tool。
+  </li>
+  <li>推檔：
+<pre><code>github push-files --owner Coach1973 --repo &lt;slug&gt; --branch main --message "&lt;這次改了什麼&gt;" --source-dir &lt;目錄&gt; --paths-file &lt;manifest&gt;</code></pre>
+    <ul>
+      <li>manifest 只列要推的檔（通常只有 index.html），內容用 NUL 分隔，manifest 檔本身放在 source-dir 外面。</li>
+      <li>GitHub 連接器只收 UTF-8 文字，二進位檔推不上去，圖片要先 base64 內嵌進 index.html 再推。</li>
+    </ul>
+  </li>
+  <li>推完等約一分鐘，線上會自動換新；再 curl 200 驗一次，確認改的內容真的上去了。</li>
+  <li>推檔途中服務重啟、結果不明時，先查 repo head 確認是否已推成功，不可盲目重推。</li>
+  <li>大檔（index.html 超過約 10MB）雲端推不動，交 Mac 本機 git 推，不要重試。</li>
+</ol>
+
+<h2>常見錯誤對照表</h2>
+<table>
+  <tr><th>狀況</th><th>怎麼辦</th></tr>
+  <tr><td>400 缺檔案</td><td>POST 到了但沒帶檔案，重新帶 ZIP 再送。</td></tr>
+  <tr><td>400 slug 重複</td><td>那個 slug 已經上線了。新頁換 slug，舊頁改版走 GitHub。</td></tr>
+  <tr><td>401 或 403</td><td>key 被拒。先確認 helper 有帶 key、host 有註冊；真的不行才 reconnect。</td></tr>
+  <tr><td>推檔回 413</td><td>檔案太大，雲端推不動，交 Mac 本機 git。</td></tr>
+  <tr><td>核准卡逾時</td><td>教練在場、說好時間再送，送出後他馬上按。</td></tr>
+</table>
+
+<h2>收尾回報要講的</h2>
+<ul>
+  <li>上傳或推檔的 commit、線上 curl 200、live＝local（扣掉 Cloudflare 那約 229 bytes）。</li>
+  <li>有問題老實講，不要寫「查無來源」或跳過不講。</li>
+  <li>只有三種事先問教練：要花錢、代表教練對外發言、做了收不回來。其他自己想辦法往下做。</li>
+</ul>
+
+<footer>
+  本網頁由 Muse AI 製作
+</footer>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function(pre){
+  var btn = document.createElement('button');
+  btn.textContent = '複製';
+  btn.className = 'copy-btn';
+  btn.onclick = function(){
+    var t = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(t).then(function(){
+      btn.textContent = '已複製';
+      setTimeout(function(){ btn.textContent = '複製'; }, 1500);
+    });
+  };
+  pre.appendChild(btn);
+});
+</script>
+</body>
+</html>
